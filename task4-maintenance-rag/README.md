@@ -1,225 +1,97 @@
-# OpsFlo Maintenance RAG Assistant
+# Task 4 – Maintenance RAG Assistant
 
-An AI-powered industrial maintenance assistant that answers technical questions using information retrieved from maintenance manuals.
+An AI-powered industrial maintenance knowledge assistant built using Python, FastAPI, Google Gemini, and ChromaDB.
 
-This project implements a Retrieval-Augmented Generation (RAG) pipeline using Python, FastAPI, Ollama, Nomic embeddings, and ChromaDB.
+The application uses Retrieval-Augmented Generation (RAG) to answer maintenance-related questions using information retrieved from maintenance manuals.
+
+## Live Deployment
+
+- **Application:** https://opsflo-maintenance-ai-1.onrender.com/
+- **Swagger API Documentation:** https://opsflo-maintenance-ai-1.onrender.com/docs
+- **Health Check:** https://opsflo-maintenance-ai-1.onrender.com/health
+
+## Overview
+
+The Maintenance RAG Assistant helps users retrieve relevant information from industrial maintenance documentation.
+
+Instead of generating answers from general model knowledge, the application retrieves relevant document chunks and supplies them as context to Gemini.
+
+The generated response includes source citations so users can identify the maintenance manual and section supporting the answer.
+
+When the available documents do not contain sufficient information, the application abstains rather than generating an unsupported answer.
 
 ## Features
 
-- Loads industrial maintenance manuals in Markdown format.
-- Extracts document sections and splits content into overlapping chunks.
-- Generates embeddings using the Nomic embedding model.
-- Stores document chunks and embeddings in ChromaDB.
-- Retrieves relevant information using cosine similarity.
-- Generates answers using the Qwen2.5 Instruct model.
-- Restricts answers to retrieved maintenance documentation.
-- Validates generated source citations against retrieved evidence.
-- Abstains when relevant documentation is unavailable.
-- Returns retrieved chunks, source sections, and similarity scores through the API.
-- Provides structured error handling and application logging.
+- Loads maintenance manuals from Markdown files.
+- Extracts document content and section metadata.
+- Splits documents into smaller overlapping chunks.
+- Generates document embeddings using Gemini.
+- Stores embeddings and metadata in ChromaDB.
+- Performs semantic similarity search.
+- Retrieves relevant maintenance information for user questions.
+- Generates context-grounded answers using Gemini.
+- Validates citations against retrieved document sources.
+- Supports insufficient-information handling.
+- Exposes functionality through FastAPI REST endpoints.
 
 ## Technology Stack
 
-| Component | Technology |
+| Technology | Purpose |
 |---|---|
-| Language | Python 3.11 |
-| API | FastAPI |
-| LLM | Qwen2.5 3B Instruct |
-| Embedding Model | Nomic Embed Text |
-| Vector Database | ChromaDB |
-| LLM Runtime | Ollama |
-| Validation | Pydantic |
-| Testing | Pytest |
+| Python | Backend programming |
+| FastAPI | REST API development |
+| Google Gemini | Answer generation |
+| Gemini 2.5 Flash | Generative AI model |
+| Gemini Embedding 001 | Text embeddings |
+| ChromaDB | Vector database |
+| Pydantic | Data validation |
+| Pytest | Automated testing |
 
-## Project Structure
+## Architecture
 
-```text
-task4-maintenance-rag/
-├── app/
-│   ├── api/
-│   │   └── routes.py
-│   ├── core/
-│   │   └── config.py
-│   ├── embeddings/
-│   │   └── embedding_service.py
-│   ├── ingestion/
-│   │   ├── document_loader.py
-│   │   └── indexing_service.py
-│   ├── retrieval/
-│   │   ├── retrieval_service.py
-│   │   └── vector_store.py
-│   ├── schemas/
-│   │   └── rag_schemas.py
-│   ├── services/
-│   │   └── generation_service.py
-│   └── main.py
-├── data/
-│   ├── maintenance-manuals/
-│   └── chroma_db/
-├── tests/
-├── requirements.txt
-└── README.md
-```
+The application follows a modular RAG architecture.
 
-## Prerequisites
+### 1. Document Ingestion
 
-- Python 3.11 or later
-- Ollama installed and running
-- Git
+- Loads maintenance manuals from the document directory.
+- Extracts document text.
+- Identifies section headings.
+- Preserves source filenames and metadata.
 
-## Setup Instructions
+### 2. Text Chunking
 
-### 1. Navigate to the project
+- Divides large documents into smaller chunks.
+- Uses overlapping content to preserve context between chunks.
+- Maintains source and section information for each chunk.
 
-```bash
-cd task4-maintenance-rag
-```
+### 3. Embedding Generation
 
-### 2. Create and activate a virtual environment
+- Uses Google's Gemini embedding model.
+- Generates embeddings for maintenance document chunks.
+- Generates query embeddings when users submit questions.
+- Uses retrieval-specific task types for document and query embeddings.
 
-```bash
-python -m venv .venv
-```
+### 4. Vector Storage
 
-Windows Git Bash:
+- Stores document embeddings in ChromaDB.
+- Maintains associated text and metadata.
+- Supports semantic similarity-based retrieval.
 
-```bash
-source .venv/Scripts/activate
-```
+### 5. Retrieval
 
-### 3. Install dependencies
+- Converts the user's question into an embedding.
+- Searches ChromaDB for relevant document chunks.
+- Returns matching content with source information.
 
-```bash
-python -m pip install -r requirements.txt
-```
+### 6. Answer Generation
 
-### 4. Download Ollama models
+- Passes the retrieved document context to Gemini.
+- Instructs the model to answer only using the provided context.
+- Generates a structured response containing the answer and citations.
+- Validates citations against the retrieved source sections.
+- Returns an abstention response when information is insufficient.
 
-Install and start Ollama, then run:
-
-```bash
-ollama pull qwen2.5:3b-instruct
-ollama pull nomic-embed-text:latest
-```
-
-Verify the models:
-
-```bash
-ollama list
-```
-
-Ensure Ollama is accessible at:
-
-```text
-http://localhost:11434
-```
-
-## Index Maintenance Documents
-
-Run the indexing pipeline from the `task4-maintenance-rag` directory:
-
-```bash
-python -c "from app.ingestion.indexing_service import index_maintenance_knowledge; print(index_maintenance_knowledge())"
-```
-
-The indexing process:
-
-1. Loads all Markdown maintenance manuals.
-2. Extracts meaningful sections.
-3. Splits documents into overlapping chunks.
-4. Generates document embeddings.
-5. Stores the chunks, metadata, and embeddings in ChromaDB.
-
-The vector database is persisted locally under `data/chroma_db/`.
-
-## Run the API
-
-Start the FastAPI application:
-
-```bash
-python -m uvicorn app.main:app --reload
-```
-
-The API will be available at:
-
-```text
-http://127.0.0.1:8000
-```
-
-Interactive API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-Health endpoint:
-
-```text
-http://127.0.0.1:8000/health
-```
-
-## API Usage
-
-### Ask a maintenance question
-
-**Endpoint**
-
-```http
-POST /api/v1/ask
-```
-
-**Request**
-
-```json
-{
-  "question": "Why does an industrial electric motor overheat, and what maintenance checks should be performed?"
-}
-```
-
-**Example response**
-
-```json
-{
-  "question": "Why does an industrial electric motor overheat?",
-  "answer": "An industrial electric motor may overheat due to overloading, blocked ventilation, worn bearings, incorrect supply voltage, or poor electrical connections. Recommended checks include inspecting ventilation, reviewing operating records, and verifying the motor load against its rated capacity.",
-  "is_grounded": true,
-  "sources": [
-    {
-      "source": "electric-motor-maintenance.md",
-      "section": "2.1 Motor Overheating"
-    }
-  ],
-  "retrieved_chunks": []
-}
-```
-
-The response above is an illustrative example. Actual answers and retrieved chunks depend on the question and indexed documents.
-
-### Out-of-scope question
-
-**Request**
-
-```json
-{
-  "question": "How do I bake a chocolate cake?"
-}
-```
-
-**Expected behavior**
-
-```json
-{
-  "question": "How do I bake a chocolate cake?",
-  "answer": "I don't have enough information in the maintenance manuals to answer this question reliably.",
-  "is_grounded": false,
-  "sources": [],
-  "retrieved_chunks": []
-}
-```
-
-The assistant abstains when no relevant maintenance evidence is retrieved.
-
-## RAG Pipeline
+## RAG Workflow
 
 ```text
 Maintenance Manuals
@@ -228,33 +100,28 @@ Maintenance Manuals
 Document Loading
         |
         v
-Section Extraction
-        |
-        v
 Text Chunking
         |
         v
-Document Embeddings
+Gemini Embeddings
         |
         v
-ChromaDB Vector Store
-
+ChromaDB Vector Storage
+        |
+        |
 User Question
         |
         v
 Query Embedding
         |
         v
-Similarity Search
+Semantic Retrieval
         |
         v
-Relevance Threshold Filtering
+Relevant Document Chunks
         |
         v
-Retrieved Context
-        |
-        v
-Qwen2.5 LLM
+Gemini Answer Generation
         |
         v
 Citation Validation
@@ -263,51 +130,186 @@ Citation Validation
 Grounded Answer / Abstention
 ```
 
-## Retrieval and Grounding
+## Knowledge Base
 
-- Uses cosine similarity for vector search.
-- Retrieves up to five candidate chunks.
-- Applies a configurable similarity threshold of 0.60.
-- Passes relevant chunks to the LLM as context.
-- Validates citations against the retrieved source filename and section.
-- Abstains when no relevant chunks are found or the LLM reports insufficient information.
+The application uses maintenance documentation covering:
 
-The similarity threshold is an empirical configuration based on the included maintenance manuals and evaluation questions. It may require recalibration for a different knowledge base.
+- Electric motor maintenance
+- Industrial pump maintenance
+- Industrial sensor maintenance
+- Electrical safety and preventive maintenance
 
-## Run Tests
+Each document is divided into chunks while preserving its source filename and section metadata.
 
-Run all tests:
+## Example Usage
+
+Submit a maintenance-related question through the API.
+
+**Example question:**
+
+```text
+What should be checked when an electric motor overheats?
+```
+
+The application:
+
+1. Generates an embedding for the question.
+2. Retrieves relevant chunks from ChromaDB.
+3. Sends the retrieved context to Gemini.
+4. Generates an answer based on the maintenance manuals.
+5. Returns the answer with validated source citations.
+
+The response is grounded in the retrieved documentation.
+
+### Insufficient Information Handling
+
+If a question is unrelated to industrial maintenance or the retrieved documents do not contain sufficient information, the application returns:
+
+```text
+I don't have enough information in the maintenance manuals to answer this question reliably.
+```
+
+This helps prevent unsupported or fabricated maintenance instructions.
+
+## Project Structure
+
+```text
+task4-maintenance-rag/
+│
+├── app/
+│   ├── api/
+│   ├── core/
+│   ├── embeddings/
+│   ├── ingestion/
+│   ├── retrieval/
+│   ├── services/
+│   └── main.py
+│
+├── data/
+│   ├── maintenance-manuals/
+│   └── chroma_db/
+│
+├── tests/
+├── requirements.txt
+├── .env.example
+└── README.md
+```
+
+The generated ChromaDB directory is application data and does not need to be committed to Git if it is rebuilt from the source manuals.
+
+## Prerequisites
+
+- Python 3.11 or later
+- Google Gemini API key
+
+Generate an API key through Google AI Studio:
+
+https://aistudio.google.com/apikey
+
+## Local Installation
+
+Navigate to the project directory:
+
+```bash
+cd task4-maintenance-rag
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Create a `.env` file:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+Never commit your actual API key.
+
+## Run the Application
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The application runs at:
+
+http://127.0.0.1:8000
+
+Swagger documentation:
+
+http://127.0.0.1:8000/docs
+
+Health check:
+
+http://127.0.0.1:8000/health
+
+The health endpoint reports the vector database status, indexed chunk count, and configured Gemini models.
+
+Ensure the maintenance documents have been ingested and indexed before testing question-answering functionality.
+
+## Running Tests
+
+Execute the test suite:
 
 ```bash
 python -m pytest -v
 ```
 
-The current implementation has **64 passing automated tests** covering:
+**Test result:** 64 tests passed.
 
-- API endpoints and request validation.
-- Document loading and chunking.
-- Embedding generation and error handling.
-- Vector database indexing and retrieval.
-- Similarity filtering.
-- Grounded generation, citations, and abstention.
-- Service failure handling.
+## Deployment
 
-## Design Considerations and Limitations
+The application is deployed as a Render Web Service.
 
-- The system uses locally hosted Ollama models, avoiding dependence on paid hosted LLM APIs.
-- ChromaDB provides persistent local vector storage.
-- The current knowledge base contains four illustrative Markdown maintenance manuals.
-- The similarity threshold is heuristic and should be evaluated when adding new documents.
-- Citation validation checks whether cited sources and sections exist in retrieved evidence; it does not independently prove every generated statement.
-- The system is designed as an assessment prototype, not a replacement for qualified maintenance personnel or approved safety procedures.
+**Build Command:**
+
+```bash
+pip install -r requirements.txt
+```
+
+**Start Command:**
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+Configure the following environment variable in Render:
+
+```text
+GEMINI_API_KEY
+```
+
+The API key must be stored securely in the service environment, not in source code.
+
+## Design Considerations
+
+- Separates ingestion, embedding, retrieval, and generation responsibilities.
+- Uses overlapping chunks to retain document context.
+- Preserves document metadata for traceable citations.
+- Uses Gemini embeddings for semantic retrieval.
+- Restricts answer generation to retrieved maintenance documentation.
+- Validates generated citations against retrieved sources.
+- Includes an abstention mechanism for insufficient information.
+- Uses automated tests to validate core functionality.
 
 ## Future Improvements
 
-- Add PDF and DOCX document ingestion.
-- Introduce hybrid search combining keyword and vector retrieval.
-- Add reranking for improved retrieval relevance.
-- Implement stronger factuality and citation verification.
-- Add authentication and role-based access control.
-- Add monitoring, tracing, and evaluation datasets.
-- Deploy the API and vector database using production infrastructure.
+- Use persistent managed vector storage for production deployments.
+- Implement incremental document ingestion and re-indexing.
+- Add retrieval evaluation metrics such as precision and recall.
+- Introduce answer quality and faithfulness evaluation.
+- Add authentication and API rate limiting.
+- Implement centralized logging and monitoring.
+- Add support for PDF and other document formats.
+- Introduce background processing for large document collections.
 
+## Author
+
+**Mounika Narem**
+
+GitHub: https://github.com/Naremmounika
+
+LinkedIn: https://linkedin.com/in/mounika-narem/
