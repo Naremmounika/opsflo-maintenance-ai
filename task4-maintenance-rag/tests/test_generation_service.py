@@ -1,5 +1,6 @@
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -40,12 +41,16 @@ def service(monkeypatch):
     return instance
 
 
-def mock_chat_response(data):
-    return {
-        "message": {
-            "content": json.dumps(data)
-        }
-    }
+def mock_gemini_response(data):
+    return SimpleNamespace(text=json.dumps(data))
+
+
+def mock_gemini_client(callback):
+    return SimpleNamespace(
+        models=SimpleNamespace(
+            generate_content=callback,
+        )
+    )
 
 
 def test_generate_answer_returns_grounded_answer(
@@ -69,11 +74,15 @@ def test_generate_answer_returns_grounded_answer(
 
     captured = {}
 
-    def mock_chat(**kwargs):
+    def mock_generate_content(**kwargs):
         captured.update(kwargs)
-        return mock_chat_response(generated_data)
+        return mock_gemini_response(generated_data)
 
-    monkeypatch.setattr(service.client, "chat", mock_chat)
+    monkeypatch.setattr(
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_generate_content),
+    )
 
     result = service.generate_answer(
         "Why is the motor overheating?"
@@ -91,8 +100,8 @@ def test_generate_answer_returns_grounded_answer(
 
     assert len(result["retrieved_chunks"]) == 1
     assert captured["model"] == service.model
-    assert captured["options"]["temperature"] == 0
-    assert captured["format"] == "json"
+    assert captured["config"].temperature == 0
+    assert captured["config"].response_mime_type == "application/json"
 
 
 def test_generate_answer_abstains_when_no_relevant_chunks(
@@ -110,13 +119,13 @@ def test_generate_answer_abstains_when_no_relevant_chunks(
         },
     )
 
-    def unexpected_chat(**kwargs):
-        pytest.fail("LLM should not be called without relevant evidence.")
+    def unexpected_generation():
+        pytest.fail("Gemini should not be called without relevant evidence.")
 
     monkeypatch.setattr(
-        service.client,
-        "chat",
-        unexpected_chat,
+        service,
+        "_get_client",
+        unexpected_generation,
     )
 
     result = service.generate_answer(
@@ -140,9 +149,11 @@ def test_generate_answer_abstains_when_llm_reports_insufficient_information(
     }
 
     monkeypatch.setattr(
-        service.client,
-        "chat",
-        lambda **kwargs: mock_chat_response(generated_data),
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(
+            lambda **kwargs: mock_gemini_response(generated_data)
+        ),
     )
 
     result = service.generate_answer(
@@ -171,9 +182,11 @@ def test_generate_answer_rejects_unverified_citations(
     }
 
     monkeypatch.setattr(
-        service.client,
-        "chat",
-        lambda **kwargs: mock_chat_response(generated_data),
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(
+            lambda **kwargs: mock_gemini_response(generated_data)
+        ),
     )
 
     with pytest.raises(
@@ -194,9 +207,11 @@ def test_generate_answer_rejects_missing_citations(
     }
 
     monkeypatch.setattr(
-        service.client,
-        "chat",
-        lambda **kwargs: mock_chat_response(generated_data),
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(
+            lambda **kwargs: mock_gemini_response(generated_data)
+        ),
     )
 
     with pytest.raises(
@@ -222,9 +237,11 @@ def test_generate_answer_rejects_empty_answer(
     }
 
     monkeypatch.setattr(
-        service.client,
-        "chat",
-        lambda **kwargs: mock_chat_response(generated_data),
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(
+            lambda **kwargs: mock_gemini_response(generated_data)
+        ),
     )
 
     with pytest.raises(
@@ -244,13 +261,13 @@ def test_generate_answer_wraps_invalid_json(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        service.client,
-        "chat",
-        lambda **kwargs: {
-            "message": {
-                "content": "This is not valid JSON"
-            }
-        },
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(
+            lambda **kwargs: SimpleNamespace(
+                text="This is not valid JSON"
+            )
+        ),
     )
 
     with pytest.raises(
@@ -260,14 +277,18 @@ def test_generate_answer_wraps_invalid_json(
         service.generate_answer("How should I maintain a motor?")
 
 
-def test_generate_answer_wraps_ollama_errors(
+def test_generate_answer_wraps_gemini_errors(
     service,
     monkeypatch,
 ):
-    def mock_chat(**kwargs):
-        raise ConnectionError("Ollama unavailable")
+    def mock_generate_content(**kwargs):
+        raise ConnectionError("Gemini unavailable")
 
-    monkeypatch.setattr(service.client, "chat", mock_chat)
+    monkeypatch.setattr(
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_generate_content),
+    )
 
     with pytest.raises(
         GenerationServiceError,
@@ -296,9 +317,11 @@ def test_generate_answer_removes_duplicate_citations(
     }
 
     monkeypatch.setattr(
-        service.client,
-        "chat",
-        lambda **kwargs: mock_chat_response(generated_data),
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(
+            lambda **kwargs: mock_gemini_response(generated_data)
+        ),
     )
 
     result = service.generate_answer(

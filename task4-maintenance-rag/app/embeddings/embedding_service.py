@@ -1,5 +1,6 @@
 
-import ollama
+from google import genai
+from google.genai import types
 
 from app.core.config import settings
 
@@ -11,28 +12,51 @@ class EmbeddingServiceError(Exception):
 class EmbeddingService:
 
     def __init__(self):
-        self.client = ollama.Client(host=settings.OLLAMA_HOST)
-        self.model = settings.OLLAMA_EMBEDDING_MODEL
+        self.client = None
+        self.model = settings.GEMINI_EMBEDDING_MODEL
+
+    def _get_client(self):
+        if not settings.GEMINI_API_KEY:
+            raise EmbeddingServiceError(
+                "Gemini API key is not configured."
+            )
+
+        if self.client is None:
+            self.client = genai.Client(
+                api_key=settings.GEMINI_API_KEY
+            )
+
+        return self.client
 
     def embed_text(self, text: str) -> list[float]:
         """Generate a query embedding."""
+
         if not text or not text.strip():
             raise ValueError("Cannot embed empty text.")
 
         try:
-            response = self.client.embed(
+            response = self._get_client().models.embed_content(
                 model=self.model,
-                input=f"search_query: {text.strip()}",
+                contents=text.strip(),
+                config=types.EmbedContentConfig(
+                    task_type="RETRIEVAL_QUERY",
+                    output_dimensionality=768,
+                ),
             )
 
-            embeddings = response.get("embeddings", [])
-
-            if not embeddings or not embeddings[0]:
+            if not response.embeddings:
                 raise EmbeddingServiceError(
                     "The embedding model returned an empty vector."
                 )
 
-            return embeddings[0]
+            values = response.embeddings[0].values
+
+            if not values:
+                raise EmbeddingServiceError(
+                    "The embedding model returned an empty vector."
+                )
+
+            return values
 
         except EmbeddingServiceError:
             raise
@@ -46,6 +70,7 @@ class EmbeddingService:
         texts: list[str],
     ) -> list[list[float]]:
         """Generate document embeddings in a batch."""
+
         if not texts:
             return []
 
@@ -55,15 +80,19 @@ class EmbeddingService:
             )
 
         try:
-            response = self.client.embed(
+            response = self._get_client().models.embed_content(
                 model=self.model,
-                input=[
-                    f"search_document: {text.strip()}"
-                    for text in texts
-                ],
+                contents=[text.strip() for text in texts],
+                config=types.EmbedContentConfig(
+                    task_type="RETRIEVAL_DOCUMENT",
+                    output_dimensionality=768,
+                ),
             )
 
-            embeddings = response.get("embeddings", [])
+            embeddings = [
+                embedding.values
+                for embedding in (response.embeddings or [])
+            ]
 
             if len(embeddings) != len(texts):
                 raise EmbeddingServiceError(

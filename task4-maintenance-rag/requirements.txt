@@ -1,7 +1,6 @@
-
 fastapi
 uvicorn[standard]
-ollama
+google-genai
 pydantic
 pydantic-settings
 python-dotenv

@@ -1,3 +1,4 @@
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,9 +15,9 @@ class Settings(BaseSettings):
     APP_NAME: str = "OpsFlo Maintenance RAG Assistant"
     APP_VERSION: str = "1.0.0"
 
-    OLLAMA_HOST: str = "http://localhost:11434"
-    OLLAMA_CHAT_MODEL: str = "qwen2.5:3b-instruct"
-    OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text:latest"
+    GEMINI_API_KEY: str = ""
+    GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
 
     CHUNK_SIZE: int = 900
     CHUNK_OVERLAP: int = 150

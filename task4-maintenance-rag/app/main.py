@@ -40,6 +40,6 @@ def health_check():
         "status": "healthy",
         "vector_database": "ChromaDB",
         "indexed_chunks": vector_store.count(),
-        "chat_model": settings.OLLAMA_CHAT_MODEL,
-        "embedding_model": settings.OLLAMA_EMBEDDING_MODEL,
+        "chat_model": settings.GEMINI_CHAT_MODEL,
+        "embedding_model": settings.GEMINI_EMBEDDING_MODEL,
     }

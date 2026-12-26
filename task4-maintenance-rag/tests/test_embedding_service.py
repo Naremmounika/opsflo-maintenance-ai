@@ -1,4 +1,6 @@
 
+from types import SimpleNamespace
+
 import pytest
 
 from app.embeddings.embedding_service import (
@@ -12,21 +14,39 @@ def service():
     return EmbeddingService()
 
 
+def mock_gemini_client(callback):
+    return SimpleNamespace(
+        models=SimpleNamespace(
+            embed_content=callback,
+        )
+    )
+
+
 def test_embed_text_generates_query_embedding(service, monkeypatch):
     expected_embedding = [0.1, 0.2, 0.3]
     captured = {}
 
-    def mock_embed(**kwargs):
+    def mock_embed_content(**kwargs):
         captured.update(kwargs)
-        return {"embeddings": [expected_embedding]}
 
-    monkeypatch.setattr(service.client, "embed", mock_embed)
+        return SimpleNamespace(
+            embeddings=[
+                SimpleNamespace(values=expected_embedding)
+            ]
+        )
+
+    monkeypatch.setattr(
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_embed_content),
+    )
 
     result = service.embed_text("motor overheating")
 
     assert result == expected_embedding
     assert captured["model"] == service.model
-    assert captured["input"] == "search_query: motor overheating"
+    assert captured["contents"] == "motor overheating"
+    assert captured["config"].task_type == "RETRIEVAL_QUERY"
 
 
 def test_embed_texts_generates_document_embeddings(
@@ -40,22 +60,33 @@ def test_embed_texts_generates_document_embeddings(
 
     captured = {}
 
-    def mock_embed(**kwargs):
+    def mock_embed_content(**kwargs):
         captured.update(kwargs)
-        return {"embeddings": expected_embeddings}
 
-    monkeypatch.setattr(service.client, "embed", mock_embed)
+        return SimpleNamespace(
+            embeddings=[
+                SimpleNamespace(values=embedding)
+                for embedding in expected_embeddings
+            ]
+        )
+
+    monkeypatch.setattr(
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_embed_content),
+    )
 
     result = service.embed_texts(
         ["Motor maintenance", "Pump maintenance"]
     )
 
     assert result == expected_embeddings
-
-    assert captured["input"] == [
-        "search_document: Motor maintenance",
-        "search_document: Pump maintenance",
+    assert captured["model"] == service.model
+    assert captured["contents"] == [
+        "Motor maintenance",
+        "Pump maintenance",
     ]
+    assert captured["config"].task_type == "RETRIEVAL_DOCUMENT"
 
 
 def test_embed_text_rejects_empty_input(service):
@@ -76,10 +107,17 @@ def test_embed_text_raises_error_for_empty_embedding(
     service,
     monkeypatch,
 ):
+    def mock_embed_content(**kwargs):
+        return SimpleNamespace(
+            embeddings=[
+                SimpleNamespace(values=[])
+            ]
+        )
+
     monkeypatch.setattr(
-        service.client,
-        "embed",
-        lambda **kwargs: {"embeddings": [[]]},
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_embed_content),
     )
 
     with pytest.raises(
@@ -93,10 +131,17 @@ def test_embed_texts_validates_embedding_count(
     service,
     monkeypatch,
 ):
+    def mock_embed_content(**kwargs):
+        return SimpleNamespace(
+            embeddings=[
+                SimpleNamespace(values=[0.1, 0.2])
+            ]
+        )
+
     monkeypatch.setattr(
-        service.client,
-        "embed",
-        lambda **kwargs: {"embeddings": [[0.1, 0.2]]},
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_embed_content),
     )
 
     with pytest.raises(
@@ -110,12 +155,18 @@ def test_embed_texts_rejects_empty_embedding_vector(
     service,
     monkeypatch,
 ):
+    def mock_embed_content(**kwargs):
+        return SimpleNamespace(
+            embeddings=[
+                SimpleNamespace(values=[0.1, 0.2]),
+                SimpleNamespace(values=[]),
+            ]
+        )
+
     monkeypatch.setattr(
-        service.client,
-        "embed",
-        lambda **kwargs: {
-            "embeddings": [[0.1, 0.2], []]
-        },
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_embed_content),
     )
 
     with pytest.raises(
@@ -129,10 +180,14 @@ def test_embed_text_wraps_client_errors(
     service,
     monkeypatch,
 ):
-    def mock_embed(**kwargs):
-        raise ConnectionError("Ollama unavailable")
+    def mock_embed_content(**kwargs):
+        raise ConnectionError("Gemini unavailable")
 
-    monkeypatch.setattr(service.client, "embed", mock_embed)
+    monkeypatch.setattr(
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_embed_content),
+    )
 
     with pytest.raises(
         EmbeddingServiceError,
@@ -141,19 +196,21 @@ def test_embed_text_wraps_client_errors(
         service.embed_text("motor overheating")
 
 
-
 def test_embed_texts_wraps_client_errors(
     service,
     monkeypatch,
 ):
-    def mock_embed(**kwargs):
-        raise ConnectionError("Ollama unavailable")
+    def mock_embed_content(**kwargs):
+        raise ConnectionError("Gemini unavailable")
 
-    monkeypatch.setattr(service.client, "embed", mock_embed)
+    monkeypatch.setattr(
+        service,
+        "_get_client",
+        lambda: mock_gemini_client(mock_embed_content),
+    )
 
     with pytest.raises(
         EmbeddingServiceError,
         match="Unable to generate document embeddings",
     ):
         service.embed_texts(["motor", "pump"])
-

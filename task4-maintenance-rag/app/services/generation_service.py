@@ -1,7 +1,8 @@
 
 import json
 
-import ollama
+from google import genai
+from google.genai import types
 
 from app.core.config import settings
 from app.retrieval.retrieval_service import retrieval_service
@@ -17,23 +18,76 @@ class GenerationServiceError(Exception):
     """Raised when grounded answer generation fails."""
 
 
+SYSTEM_PROMPT = """
+You are OpsFlo, an industrial maintenance knowledge assistant.
+
+Answer questions using ONLY the maintenance document context provided.
+
+STRICT RULES:
+
+1. Do not use outside knowledge or assumptions.
+2. Do not invent maintenance procedures, causes, measurements,
+   specifications, or safety instructions.
+3. If context does not contain enough information, set
+   insufficient_information to true.
+4. Every factual answer must be supported by the provided context.
+5. Cite the exact source filename and section from the context.
+6. Never invent a source or section.
+7. If the question is unrelated to industrial maintenance,
+   set insufficient_information to true.
+8. Keep answers clear, practical, and concise.
+
+Return valid JSON with this structure:
+
+{
+  "answer": "Your answer here",
+  "insufficient_information": false,
+  "citations": [
+    {
+      "source": "exact-filename.md",
+      "section": "Exact section heading"
+    }
+  ]
+}
+
+If information is insufficient, return:
+
+{
+  "answer": "I don't have enough information in the maintenance manuals to answer this question reliably.",
+  "insufficient_information": true,
+  "citations": []
+}
+"""
+
+
 class GenerationService:
 
     def __init__(self):
-        self.client = ollama.Client(host=settings.OLLAMA_HOST)
-        self.model = settings.OLLAMA_CHAT_MODEL
+        self.client = None
+        self.model = settings.GEMINI_CHAT_MODEL
+
+    def _get_client(self):
+        if not settings.GEMINI_API_KEY:
+            raise GenerationServiceError(
+                "Gemini API key is not configured."
+            )
+
+        if self.client is None:
+            self.client = genai.Client(
+                api_key=settings.GEMINI_API_KEY
+            )
+
+        return self.client
 
     def generate_answer(self, question: str) -> dict:
-        """Generate an answer grounded in retrieved maintenance documents."""
+        """Generate an answer grounded in retrieved documents."""
 
         if not question or not question.strip():
             raise ValueError("Question must not be empty.")
 
         retrieval = retrieval_service.retrieve(question)
-
         retrieved_chunks = retrieval["results"]
 
-        # Never call the LLM when retrieval finds no relevant evidence.
         if not retrieved_chunks:
             return {
                 "question": question,
@@ -59,48 +113,6 @@ Content:
 
         context = "\n\n".join(context_parts)
 
-        system_prompt = """
-You are OpsFlo, an industrial maintenance knowledge assistant.
-
-Your task is to answer questions using ONLY the maintenance document
-context provided by the user.
-
-STRICT RULES:
-
-1. Do not use outside knowledge or assumptions.
-2. Do not invent maintenance procedures, causes, measurements,
-   specifications, or safety instructions.
-3. If the context does not contain enough information to answer,
-   set insufficient_information to true.
-4. Every factual answer must be supported by the provided context.
-5. Cite the exact source filename and section from the context.
-6. Never invent a source or section.
-7. If the question is unrelated to industrial maintenance,
-   set insufficient_information to true.
-8. Keep the answer clear, practical, and concise.
-
-Return ONLY valid JSON with this structure:
-
-{
-  "answer": "Your answer here",
-  "insufficient_information": false,
-  "citations": [
-    {
-      "source": "exact-filename.md",
-      "section": "Exact section heading"
-    }
-  ]
-}
-
-If there is insufficient information, return:
-
-{
-  "answer": "I don't have enough information in the maintenance manuals to answer this question reliably.",
-  "insufficient_information": true,
-  "citations": []
-}
-"""
-
         user_prompt = f"""
 QUESTION:
 {question}
@@ -108,30 +120,28 @@ QUESTION:
 RETRIEVED MAINTENANCE DOCUMENTS:
 {context}
 
-Answer the question using only the retrieved documents.
+Answer using only the retrieved documents.
 Return the required JSON structure.
 """
 
         try:
-            response = self.client.chat(
+            response = self._get_client().models.generate_content(
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": system_prompt,
-                    },
-                    {
-                        "role": "user",
-                        "content": user_prompt,
-                    },
-                ],
-                format="json",
-                options={
-                    "temperature": 0,
-                },
+                contents=user_prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    temperature=0,
+                    response_mime_type="application/json",
+                ),
             )
 
-            response_content = response["message"]["content"]
+            response_content = response.text
+
+            if not response_content:
+                raise GenerationServiceError(
+                    "The LLM returned an empty response."
+                )
+
             generated_data = json.loads(response_content)
 
             answer = generated_data.get("answer")
@@ -160,7 +170,6 @@ Return the required JSON structure.
                     "The LLM did not provide valid source citations."
                 )
 
-            # Only accept citations that exist in retrieved evidence.
             allowed_sources = {
                 (chunk["source"], chunk["section"])
                 for chunk in retrieved_chunks
@@ -176,20 +185,16 @@ Return the required JSON structure.
                 section = citation.get("section")
 
                 if (source, section) in allowed_sources:
-                    validated_sources.append(
-                        {
-                            "source": source,
-                            "section": section,
-                        }
-                    )
+                    validated_sources.append({
+                        "source": source,
+                        "section": section,
+                    })
 
-            # Reject answers whose citations cannot be verified.
             if not validated_sources:
                 raise GenerationServiceError(
                     "The generated answer contains no verifiable citations."
                 )
 
-            # Remove duplicate citations while preserving order.
             unique_sources = []
             seen_sources = set()
 

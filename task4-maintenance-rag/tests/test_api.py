@@ -34,8 +34,8 @@ def test_health_endpoint():
     assert data["status"] == "healthy"
     assert data["vector_database"] == "ChromaDB"
     assert data["indexed_chunks"] >= 0
-    assert data["chat_model"] == "qwen2.5:3b-instruct"
-    assert data["embedding_model"] == "nomic-embed-text:latest"
+    assert data["chat_model"] == "gemini-2.5-flash"
+    assert data["embedding_model"] == "gemini-embedding-001"
 
 
 def test_ask_endpoint_returns_grounded_answer(monkeypatch):
