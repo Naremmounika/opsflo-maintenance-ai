@@ -63,6 +63,34 @@ opsflo-maintenance-ai-assessment/
 ├── task1-maintenance-agent/
 │   ├── app/
 │   ├── data/
+│   ├── tests/
+│   ├── requirements.txt
+│   └── README.md
+│
+├── task4-maintenance-rag/
+│   ├── app/
+│   ├── data/
+│   │   └── maintenance-manuals/
+│   ├── tests/
+│   ├── requirements.txt
+│   └── README.md
+│
+├── documentation/
+│   ├── architecture.md
+│   ├── assumptions.md
+│   ├── design-decisions.md
+│   └── production-improvements.md
+│
+├── .gitignore
+└── README.md
+```
+
+```text
+opsflo-maintenance-ai-assessment/
+│
+├── task1-maintenance-agent/
+│   ├── app/
+│   ├── data/
 │   ├── sample_inputs/
 │   ├── sample_outputs/
 │   ├── tests/
