@@ -44,5 +44,5 @@ def health_check():
     return {
         "status": "healthy",
         "service": "maintenance-agent",
-        "model": settings.OLLAMA_MODEL,
+        "model": settings.GEMINI_MODEL,
     }

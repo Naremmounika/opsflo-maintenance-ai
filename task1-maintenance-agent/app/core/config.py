@@ -6,8 +6,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "OpsFlo Intelligent Maintenance Agent"
     APP_VERSION: str = "1.0.0"
 
-    OLLAMA_HOST: str = "http://localhost:11434"
-    OLLAMA_MODEL: str = "qwen2.5:3b-instruct"
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
 
     DATABASE_URL: str = "sqlite:///./data/maintenance.db"
 

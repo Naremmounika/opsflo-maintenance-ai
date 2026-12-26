@@ -1,8 +1,7 @@
 
-import json
-
-import ollama
-from ollama import ResponseError
+from google import genai
+from google.genai import types
+from google.genai.errors import APIError
 from pydantic import ValidationError
 
 from app.core.config import settings
@@ -58,8 +57,8 @@ Important rules:
 class MaintenanceClassificationService:
 
     def __init__(self):
-        self.client = ollama.Client(host=settings.OLLAMA_HOST)
-        self.model = settings.OLLAMA_MODEL
+        self.client = None
+        self.model = settings.GEMINI_MODEL
 
     def classify(
         self,
@@ -67,53 +66,51 @@ class MaintenanceClassificationService:
     ) -> ComplaintClassification:
 
         try:
-            response = self.client.chat(
+            if not settings.GEMINI_API_KEY:
+                raise ClassificationError(
+                    "Gemini API key is not configured."
+                )
+
+            if self.client is None:
+                self.client = genai.Client(
+                    api_key=settings.GEMINI_API_KEY
+                )
+
+            response = self.client.models.generate_content(
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": SYSTEM_PROMPT,
-                    },
-                    {
-                        "role": "user",
-                        "content": (
-                            "Classify this maintenance complaint:\n\n"
-                            f"{description}"
-                        ),
-                    },
-                ],
-                format=ComplaintClassification.model_json_schema(),
-                options={
-                    "temperature": 0,
-                },
+                contents=(
+                    f"{SYSTEM_PROMPT}\n\n"
+                    "Classify this maintenance complaint:\n\n"
+                    f"{description}"
+                ),
+                config=types.GenerateContentConfig(
+                    temperature=0,
+                    response_mime_type="application/json",
+                    response_json_schema=(
+                        ComplaintClassification.model_json_schema()
+                    ),
+                ),
             )
 
-            response_content = response.message.content
+            response_content = response.text
 
             if not response_content:
                 raise ClassificationError(
                     "The AI model returned an empty response."
                 )
 
-            result = ComplaintClassification.model_validate_json(
+            return ComplaintClassification.model_validate_json(
                 response_content
             )
 
-            return result
-
-        except ResponseError as exc:
+        except APIError as exc:
             raise ClassificationError(
-                f"Ollama model error: {exc.error}"
+                f"Gemini API error: {exc}"
             ) from exc
 
         except ValidationError as exc:
             raise ClassificationError(
                 "The AI returned an invalid classification."
-            ) from exc
-
-        except json.JSONDecodeError as exc:
-            raise ClassificationError(
-                "The AI response could not be parsed as JSON."
             ) from exc
 
         except ClassificationError:
