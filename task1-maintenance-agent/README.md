@@ -1,117 +1,67 @@
-# Intelligent Maintenance Agent
+# Task 1 – Intelligent Maintenance Agent
+
+An AI-powered industrial maintenance complaint classification API built using Python, FastAPI, Google Gemini, SQLAlchemy, and SQLite.
+
+## Live Deployment
+
+- **Application:** https://opsflo-maintenance-ai.onrender.com/
+- **Swagger API Documentation:** https://opsflo-maintenance-ai.onrender.com/docs
+- **Health Check:** https://opsflo-maintenance-ai.onrender.com/health
 
 ## Overview
 
-An AI-powered industrial maintenance complaint classification system developed using Python, FastAPI, Ollama, and SQLite.
+The Intelligent Maintenance Agent analyzes industrial maintenance complaints and automatically classifies them based on their category and priority.
 
-The application accepts natural-language maintenance complaints, identifies the equipment category and priority, generates a short explanation, and persists the classification in a relational database.
+It uses Google's Gemini model to understand complaint descriptions and generate structured classification results with explanations.
 
 ## Features
 
-- Natural-language complaint processing.
-- AI-based equipment category classification.
-- Priority classification: Low, Medium, High.
-- Equipment categories: Electrical, Mechanical, Sensor, Unknown.
-- Structured JSON output validated using Pydantic.
-- SQLite database persistence using SQLAlchemy.
-- REST API endpoints built with FastAPI.
-- Complaint history and individual complaint retrieval.
-- Error handling and automated tests.
-
-## Architecture
-
-1. **API Layer:** Accepts requests and exposes REST endpoints.
-2. **Classification Service:** Uses the Ollama Qwen model to analyze complaints.
-3. **Validation Layer:** Validates model output against a strict Pydantic schema.
-4. **Repository Layer:** Handles SQL database operations.
-5. **Database Layer:** Stores complaint details using SQLite.
+- Accepts industrial maintenance complaints through REST APIs.
+- Uses Google Gemini for AI-powered complaint classification.
+- Identifies maintenance categories such as Mechanical and Electrical.
+- Assigns priority levels based on the reported issue.
+- Generates reasoning to explain classification decisions.
+- Validates structured AI responses.
+- Persists complaint records using SQLAlchemy and SQLite.
+- Provides interactive API documentation through Swagger UI.
+- Handles invalid requests and classification errors.
 
 ## Technology Stack
 
-- Python 3.11
-- FastAPI
-- Ollama
-- Qwen 2.5 3B Instruct
-- Pydantic
-- SQLAlchemy
-- SQLite
-- Pytest
+| Technology | Purpose |
+|---|---|
+| Python | Backend programming |
+| FastAPI | REST API development |
+| Google Gemini | Complaint classification |
+| Gemini 2.5 Flash | Generative AI model |
+| SQLAlchemy | Database ORM |
+| SQLite | Complaint persistence |
+| Pydantic | Request and response validation |
+| Pytest | Automated testing |
 
-## Project Structure
+## Application Architecture
 
-```text
-task1-maintenance-agent/
-├── app/
-│   ├── api/
-│   ├── core/
-│   ├── models/
-│   ├── repositories/
-│   ├── schemas/
-│   ├── services/
-│   └── main.py
-├── data/
-├── sample_inputs/
-├── sample_outputs/
-├── tests/
-├── requirements.txt
-└── README.md
-```
+The application follows a modular architecture:
 
-## Prerequisites
+1. **API Layer:** Receives maintenance complaints and handles HTTP requests.
+2. **Schema Layer:** Validates incoming requests and structures responses using Pydantic.
+3. **Service Layer:** Communicates with Gemini and processes classification results.
+4. **Database Layer:** Uses SQLAlchemy to store and retrieve complaint records.
+5. **Core Configuration:** Manages application settings and environment variables.
 
-- Python 3.11+
-- Ollama installed and running
-- Git
+### Classification Workflow
 
-## Setup
+1. The user submits a maintenance complaint.
+2. FastAPI validates the incoming request.
+3. The classification service sends the complaint to Gemini.
+4. Gemini analyzes the complaint and returns structured classification data.
+5. The application validates the generated response.
+6. The complaint and classification details are saved in SQLite.
+7. The API returns the classification result.
 
-From the repository root, activate the shared virtual environment:
+## Example
 
-```bash
-source .venv/Scripts/activate
-```
-
-Install dependencies:
-
-```bash
-python -m pip install -r task1-maintenance-agent/requirements.txt
-```
-
-Download the model:
-
-```bash
-ollama pull qwen2.5:3b-instruct
-```
-
-## Run the Application
-
-Navigate to the application directory:
-
-```bash
-cd task1-maintenance-agent
-```
-
-Start the API:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Open the interactive API documentation:
-
-http://127.0.0.1:8000/docs
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Application information |
-| GET | `/health` | Health check |
-| POST | `/api/v1/complaints` | Classify and save a complaint |
-| GET | `/api/v1/complaints` | Retrieve complaint history |
-| GET | `/api/v1/complaints/{id}` | Retrieve a complaint by ID |
-
-## Example Request
+**Input:**
 
 ```json
 {
@@ -119,53 +69,127 @@ http://127.0.0.1:8000/docs
 }
 ```
 
-## Example Response
+**Example classification result:**
 
 ```json
 {
-  "id": 1,
-  "description": "The main motor is overheating and producing smoke during operation.",
   "category": "Mechanical",
   "priority": "High",
-  "reasoning": "The main motor overheating and producing smoke indicates a severe mechanical issue that poses an immediate safety risk.",
-  "created_at": "2026-12-25T15:07:46.384417"
+  "reasoning": "The motor overheating and producing smoke indicates a severe mechanical issue and an immediate safety risk."
 }
 ```
 
-## Run Tests
+The exact reasoning may vary depending on the model response.
 
-From the application directory:
+## Project Structure
 
-```bash
-python -m pytest tests/ -v
+```text
+task1-maintenance-agent/
+│
+├── app/
+│   ├── api/
+│   ├── core/
+│   ├── models/
+│   ├── schemas/
+│   ├── services/
+│   └── main.py
+│
+├── tests/
+├── requirements.txt
+├── .env.example
+└── README.md
 ```
 
-## Assumptions
+## Prerequisites
 
-- Complaints are supplied as natural-language text.
-- Classification is limited to the four defined equipment categories.
-- Priority is limited to Low, Medium, and High.
-- Insufficient information results in the Unknown category.
-- AI-generated classifications are validated before database persistence.
+- Python 3.11 or later
+- Google Gemini API key
 
-## Trade-offs
+Generate an API key through Google AI Studio:
 
-- A locally hosted LLM avoids dependency on paid external APIs.
-- SQLite provides simple relational persistence for this assessment.
-- Structured model output and Pydantic validation improve consistency.
-- The current classification workflow uses a single LLM rather than a complex multi-agent architecture.
+https://aistudio.google.com/apikey
 
-## Potential Production Improvements
+## Local Installation
 
-- Human review and escalation for high-priority complaints.
-- Authentication and role-based access control.
-- Database migrations and PostgreSQL deployment.
-- Model evaluation using a labeled industrial maintenance dataset.
-- Monitoring classification accuracy and model latency.
-- Retry policies and resilient model-service handling.
+Navigate to the project directory:
 
-## Testing
+```bash
+cd task1-maintenance-agent
+```
 
-The current automated test suite contains 15 passing tests covering schema validation, API behavior, database repository operations, and error handling.
+Install dependencies:
 
-A separate local Ollama integration check verifies actual model classification.
+```bash
+pip install -r requirements.txt
+```
+
+Create a `.env` file:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+Do not commit the `.env` file or expose your API key.
+
+## Run the Application
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The application runs at:
+
+http://127.0.0.1:8000
+
+Swagger documentation:
+
+http://127.0.0.1:8000/docs
+
+Health check:
+
+http://127.0.0.1:8000/health
+
+## Running Tests
+
+Execute the test suite:
+
+```bash
+python -m pytest -v
+```
+
+**Test result:** 15 tests passed.
+
+## Deployment
+
+The application is deployed on Render.
+
+**Build Command:**
+
+```bash
+pip install -r requirements.txt
+```
+
+**Start Command:**
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+The Gemini API key is configured through Render environment variables.
+
+## Future Improvements
+
+- Introduce PostgreSQL for persistent production storage.
+- Add authentication and authorization.
+- Implement structured logging and monitoring.
+- Add retry mechanisms for external AI API failures.
+- Introduce classification evaluation metrics.
+- Add request rate limiting and improved API security.
+
+## Author
+
+**Mounika Narem**
+
+GitHub: https://github.com/Naremmounika
+
+LinkedIn: https://linkedin.com/in/mounika-narem/

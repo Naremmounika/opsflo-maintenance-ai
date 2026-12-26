@@ -1,59 +1,93 @@
 # OpsFlo – AI Developer Technical Assessment
 
-This repository contains my implementation of two selected tasks from the OpsFlo AI Developer Technical Assessment.
+This repository contains my solutions for the OpsFlo AI Developer Technical Assessment. It includes two AI-powered applications built using Python, FastAPI, and Google's Gemini API.
 
-The project demonstrates practical implementation of AI-powered backend applications using Python, FastAPI, SQL databases, Large Language Models (LLMs), embeddings, and Retrieval-Augmented Generation (RAG).
-
-## Selected Tasks
+## Applications
 
 ### Task 1 – Intelligent Maintenance Agent
 
-An AI-powered maintenance complaint classification system that processes natural-language complaints and converts them into structured records.
+**Live Application:** https://opsflo-maintenance-ai.onrender.com/
 
-**Features:**
-- Accepts maintenance complaints in natural language.
-- Uses an LLM to identify equipment categories: Electrical, Mechanical, Sensor, or Unknown.
-- Classifies complaint priority as Low, Medium, or High.
-- Generates reasoning for classification decisions.
-- Stores structured complaint records in an SQL database.
-- Provides REST APIs to create and retrieve complaints.
+An AI-powered maintenance complaint classification API that analyzes industrial maintenance complaints and categorizes them based on their issue type and priority.
 
-**Technology Stack:**
+**Key Features**
+- Accepts maintenance complaints through a REST API.
+- Uses Google Gemini to classify maintenance issues.
+- Identifies the maintenance category and priority.
+- Generates reasoning for the classification.
+- Validates structured AI responses.
+- Stores complaint records using SQLAlchemy and SQLite.
+- Provides API documentation through Swagger UI.
+
+**Technology Stack**
 - Python
 - FastAPI
-- Ollama – Qwen2.5 Instruct
+- Google Gemini API (`gemini-2.5-flash`)
 - SQLAlchemy
 - SQLite
 - Pydantic
-
-**Project Location:** `task1-maintenance-agent/`
+- Pytest
 
 ### Task 4 – Maintenance RAG Assistant
 
-A Retrieval-Augmented Generation application that answers industrial maintenance questions using information retrieved from maintenance manuals.
+**Live Application:** https://opsflo-maintenance-ai-1.onrender.com/
 
-**Features:**
-- Loads and processes Markdown maintenance manuals.
-- Extracts document sections and creates overlapping text chunks.
-- Generates embeddings using the Nomic embedding model.
-- Stores document embeddings and metadata in ChromaDB.
-- Retrieves relevant information using cosine similarity.
-- Generates context-grounded responses using an LLM.
-- Validates generated citations against retrieved documents.
-- Abstains when sufficient supporting information is unavailable.
-- Returns retrieved chunks, source sections, and similarity scores.
-- Includes structured error handling and logging.
+An AI-powered Retrieval-Augmented Generation (RAG) application that answers industrial maintenance questions using a collection of maintenance manuals.
 
-**Technology Stack:**
+**Key Features**
+- Loads maintenance knowledge from Markdown documents.
+- Splits documents into smaller chunks with overlapping content.
+- Preserves source filenames and section metadata.
+- Generates document embeddings using Gemini.
+- Stores and searches vector embeddings using ChromaDB.
+- Retrieves relevant document chunks based on user questions.
+- Generates answers grounded in retrieved maintenance information.
+- Provides source citations for generated answers.
+- Abstains when the available documents do not contain sufficient information.
+- Exposes REST API endpoints through FastAPI.
+
+**Knowledge Base**
+
+The knowledge base contains four maintenance manuals covering:
+- Electric motor maintenance
+- Industrial pump maintenance
+- Industrial sensor maintenance
+- Electrical safety and preventive maintenance
+
+**Technology Stack**
 - Python
 - FastAPI
-- Ollama – Qwen2.5 Instruct
-- Nomic Embed Text
+- Google Gemini API (`gemini-2.5-flash`)
+- Gemini Embeddings (`gemini-embedding-001`)
 - ChromaDB
 - Pydantic
 - Pytest
 
-**Project Location:** `task4-maintenance-rag/`
+## Architecture
+
+### Task 1 – Maintenance Complaint Classification
+
+1. The client submits a maintenance complaint through the API.
+2. FastAPI validates the incoming request.
+3. The classification service sends the complaint to the Gemini model.
+4. Gemini returns a structured classification containing the category, priority, and reasoning.
+5. The application validates the response.
+6. SQLAlchemy stores the classification in the SQLite database.
+7. The API returns the classification result.
+
+### Task 4 – Retrieval-Augmented Generation
+
+1. Maintenance manuals are loaded from the document directory.
+2. The document loader extracts the content and section information.
+3. The chunking process divides the documents into smaller overlapping chunks.
+4. Gemini generates embeddings for the document chunks.
+5. ChromaDB stores the embeddings and associated metadata.
+6. When a user submits a question, Gemini generates its query embedding.
+7. ChromaDB retrieves the most relevant document chunks.
+8. The retrieved content is passed to Gemini as context.
+9. Gemini generates an answer using the supplied maintenance information.
+10. The application validates the citations against the retrieved sources and returns the answer with source information.
+11. If the retrieved information is insufficient, the application returns an abstention response instead of inventing an answer.
 
 ## Repository Structure
 
@@ -62,18 +96,30 @@ opsflo-maintenance-ai-assessment/
 │
 ├── task1-maintenance-agent/
 │   ├── app/
-│   ├── data/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   └── main.py
 │   ├── tests/
 │   ├── requirements.txt
-│   └── README.md
+│   └── .env.example
 │
 ├── task4-maintenance-rag/
 │   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── embeddings/
+│   │   ├── ingestion/
+│   │   ├── retrieval/
+│   │   ├── services/
+│   │   └── main.py
 │   ├── data/
 │   │   └── maintenance-manuals/
 │   ├── tests/
 │   ├── requirements.txt
-│   └── README.md
+│   └── .env.example
 │
 ├── documentation/
 │   ├── architecture.md
@@ -81,37 +127,6 @@ opsflo-maintenance-ai-assessment/
 │   ├── design-decisions.md
 │   └── production-improvements.md
 │
-├── .gitignore
-└── README.md
-```
-
-```text
-opsflo-maintenance-ai-assessment/
-│
-├── task1-maintenance-agent/
-│   ├── app/
-│   ├── data/
-│   ├── sample_inputs/
-│   ├── sample_outputs/
-│   ├── tests/
-│   ├── requirements.txt
-│   └── README.md
-│
-├── task4-maintenance-rag/
-│   ├── app/
-│   ├── data/
-│   │   └── maintenance-manuals/
-│   ├── tests/
-│   ├── requirements.txt
-│   └── README.md
-│
-├── documentation/
-│   ├── architecture.md
-│   ├── assumptions.md
-│   ├── design-decisions.md
-│   └── production-improvements.md
-│
-├── scripts/
 ├── .gitignore
 └── README.md
 ```
@@ -120,142 +135,183 @@ opsflo-maintenance-ai-assessment/
 
 - Python 3.11 or later
 - Git
-- Ollama installed and running
-- Required Ollama models downloaded
+- Google Gemini API key
 
-## Environment Setup
+Create a Gemini API key through Google AI Studio:
+
+https://aistudio.google.com/apikey
+
+## Local Setup and Execution
 
 Clone the repository:
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd opsflo-maintenance-ai-assessment
+git clone https://github.com/Naremmounika/opsflo-maintenance-ai.git
+cd opsflo-maintenance-ai
 ```
 
-Create a shared virtual environment:
+Create and activate a virtual environment:
 
 ```bash
 python -m venv .venv
-```
-
-Activate it in Windows Git Bash:
-
-```bash
 source .venv/Scripts/activate
 ```
 
-Install dependencies for Task 1:
+### Run Task 1
+
+Navigate to the Task 1 directory:
 
 ```bash
 cd task1-maintenance-agent
-python -m pip install -r requirements.txt
 ```
 
-Install dependencies for Task 4:
+Install dependencies:
 
 ```bash
-cd ../task4-maintenance-rag
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
-Both tasks use the shared virtual environment at the repository root.
+Create a `.env` file in the `task1-maintenance-agent` directory:
 
-## Ollama Model Setup
+```env
+GEMINI_API_KEY=your_gemini_api_key
+```
 
-Start Ollama and download the required models:
+Start the application:
 
 ```bash
-ollama pull qwen2.5:3b-instruct
-ollama pull nomic-embed-text:latest
+uvicorn app.main:app --reload
 ```
 
-Verify the installed models:
+Application URLs:
+
+- API: http://127.0.0.1:8000/
+- Swagger UI: http://127.0.0.1:8000/docs
+- Health Check: http://127.0.0.1:8000/health
+
+### Run Task 4
+
+Open another terminal and activate the virtual environment. Navigate to the Task 4 directory:
 
 ```bash
-ollama list
+cd task4-maintenance-rag
 ```
 
-Ollama should be accessible at:
+Install dependencies:
 
-```text
-http://localhost:11434
+```bash
+pip install -r requirements.txt
 ```
 
-## Running the Applications
+Create a `.env` file in the `task4-maintenance-rag` directory:
 
-Refer to the individual task README files for complete setup, execution, and API usage instructions.
+```env
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+Start the application:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Application URLs:
+
+- API: http://127.0.0.1:8000/
+- Swagger UI: http://127.0.0.1:8000/docs
+- Health Check: http://127.0.0.1:8000/health
+
+**Note:** Run Task 1 and Task 4 on different ports if both applications are running simultaneously. For example, use `--port 8001` for Task 4.
+
+## API Documentation
+
+FastAPI provides interactive Swagger documentation for testing the API endpoints.
+
+| Application | Swagger Documentation |
+|---|---|
+| Task 1 – Maintenance Agent | https://opsflo-maintenance-ai.onrender.com/docs |
+| Task 4 – Maintenance RAG Assistant | https://opsflo-maintenance-ai-1.onrender.com/docs |
+
+Task 4 also exposes a health endpoint:
+
+https://opsflo-maintenance-ai-1.onrender.com/health
+
+The health response reports the vector database, indexed chunk count, and configured Gemini models.
+
+## Running Tests
+
+Tests are implemented using Pytest.
 
 ### Task 1
 
-From the `task1-maintenance-agent` directory:
-
 ```bash
-python -m uvicorn app.main:app --reload
+cd task1-maintenance-agent
+python -m pytest -v
 ```
+
+**Result:** 15 tests passed.
 
 ### Task 4
 
-From the `task4-maintenance-rag` directory, first index the maintenance manuals:
-
 ```bash
-python -c "from app.ingestion.indexing_service import index_maintenance_knowledge; print(index_maintenance_knowledge())"
-```
-
-Then start the API:
-
-```bash
-python -m uvicorn app.main:app --reload
-```
-
-Both applications use FastAPI and expose interactive API documentation at `/docs` on their respective server ports.
-
-## Testing
-
-Run tests separately from each task directory.
-
-Task 1:
-
-```bash
+cd task4-maintenance-rag
 python -m pytest -v
 ```
 
-Task 4:
+**Result:** 64 tests passed.
 
+**Total: 79 tests passed.**
+
+## Deployment
+
+Both applications are deployed as separate Render Web Services.
+
+| Application | Platform | Deployment URL |
+|---|---|---|
+| Task 1 – Maintenance Agent | Render | https://opsflo-maintenance-ai.onrender.com/ |
+| Task 4 – Maintenance RAG Assistant | Render | https://opsflo-maintenance-ai-1.onrender.com/ |
+
+Both services use the following deployment configuration:
+
+**Build Command**
 ```bash
-python -m pytest -v
+pip install -r requirements.txt
 ```
 
-**Latest verified test results:**
+**Start Command**
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
 
-| Task | Passing Tests |
-|---|---:|
-| Task 1 – Intelligent Maintenance Agent | 15 |
-| Task 4 – Maintenance RAG Assistant | 64 |
-| **Total** | **79** |
+The Gemini API key is configured as an environment variable in the Render service settings. API keys are not stored in the source code.
 
-## Architecture and Documentation
+## Design Considerations
 
-Additional documentation is available in the `documentation/` directory:
+- Uses structured API request and response validation.
+- Separates API routes, business logic, and service implementations.
+- Keeps model configuration outside application logic.
+- Uses document metadata to preserve source traceability.
+- Validates generated citations against retrieved document sources.
+- Includes abstention handling to reduce unsupported answers.
+- Uses automated tests to verify application behavior.
 
-- `architecture.md` – System architecture and application workflows.
-- `assumptions.md` – Assumptions made during implementation.
-- `design-decisions.md` – Technical choices and their reasoning.
-- `production-improvements.md` – Potential improvements for production readiness.
+## Production Improvements
 
-## Key Engineering Considerations
+Potential improvements for a production environment include:
 
-- Modular application structure with separation of responsibilities.
-- RESTful API design and request validation.
-- Local LLM inference using Ollama.
-- Persistent SQL and vector database storage.
-- Error handling and input validation.
-- Automated tests for core functionality and API behavior.
-- Grounded answer generation with an abstention mechanism.
-
-## Limitations
-
-These applications are assessment prototypes. Their models, knowledge bases, retrieval thresholds, and validation mechanisms have not been evaluated to production standards. The RAG citation checks verify source references against retrieved evidence but do not independently guarantee factual correctness.
+- Use persistent managed databases instead of local SQLite storage.
+- Use persistent or managed vector storage for ChromaDB.
+- Add authentication and role-based access control.
+- Implement API rate limiting and request monitoring.
+- Add structured logging and centralized observability.
+- Introduce background document ingestion for larger knowledge bases.
+- Add evaluation datasets to measure retrieval quality and answer grounding.
+- Improve error monitoring and model usage tracking.
 
 ## Author
 
-**Mounika Narem**  
+**Mounika Narem**
+
+GitHub: https://github.com/Naremmounika
+
+LinkedIn: https://linkedin.com/in/mounika-narem/
